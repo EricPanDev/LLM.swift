@@ -2,6 +2,9 @@ import Foundation
 import llama
 @_exported import LLMMacros
 
+// The prebuilt llama module does not surface mtmd_bitmap as a distinct Swift type, so alias it.
+private typealias mtmd_bitmap = OpaquePointer
+
 #if canImport(UIKit)
 import UIKit
 public typealias PlatformImage = UIImage
@@ -1862,16 +1865,16 @@ open class LLM: ObservableObject {
         inputText.add_special = true
         inputText.parse_special = true
         
-        // Create array of bitmap pointers
-        var bitmapPtrs = bitmaps.map { $0 as UnsafePointer<mtmd_bitmap>? }
-        
-        let tokenizeResult = bitmapPtrs.withUnsafeMutableBufferPointer { bufferPtr -> Int32 in
-            return mtmd_tokenize(
+        // Tokenize using the raw bitmap handles; the C API expects a pointer-to-pointer array
+        var mutableBitmaps = bitmaps
+        let bitmapCount = mutableBitmaps.count
+        let tokenizeResult = mutableBitmaps.withUnsafeMutableBufferPointer { bufferPtr -> Int32 in
+            mtmd_tokenize(
                 mtmdCtx,
                 inputChunks,
                 &inputText,
                 bufferPtr.baseAddress,
-                bitmaps.count
+                bitmapCount
             )
         }
         
